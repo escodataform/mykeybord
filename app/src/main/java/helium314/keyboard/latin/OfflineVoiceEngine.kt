@@ -13,18 +13,30 @@ class OfflineVoiceEngine(
     private val onResultText: (String) -> Unit,
     private val onErrorMsg: (String) -> Unit
 ) : RecognitionListener {
+
     private var model: Model? = null
     private var speechService: SpeechService? = null
 
     fun initModel(onReady: () -> Unit) {
-        StorageService.unpack(context, "model-ml", "model",
-            { loadedModel -> model = loadedModel; onReady() },
-            { exception -> onErrorMsg("Model load failed: ${exception.message}") }
+        StorageService.unpack(
+            context,
+            "model-ml",
+            "model",
+            { loadedModel ->
+                model = loadedModel
+                onReady()
+            },
+            { exception ->
+                onErrorMsg("Model load failed: ${exception.message}")
+            }
         )
     }
 
     fun startListening() {
-        val currentModel = model ?: run { initModel { startListening() }; return }
+        val currentModel = model ?: run {
+            initModel { startListening() }
+            return
+        }
         try {
             val recognizer = Recognizer(currentModel, 16000.0f)
             speechService = SpeechService(recognizer, 16000.0f)
@@ -36,11 +48,11 @@ class OfflineVoiceEngine(
 
     fun stopListening() {
         speechService?.stop()
-        speechService?.shutd
         speechService = null
     }
 
     override fun onPartialResult(hypothesis: String?) {}
+
     override fun onResult(hypothesis: String?) {
         hypothesis ?: return
         try {
@@ -48,7 +60,16 @@ class OfflineVoiceEngine(
             if (text.isNotEmpty()) onResultText(text)
         } catch (_: Exception) {}
     }
-    override fun onFinalResult(hypothesis: String?) { onResult(hypothesis) }
-    override fun onError(e: Exception?) { onErrorMsg(e?.message ?: "Unknown voice error") }
-    override fun onTimeout() { stopListening() }
+
+    override fun onFinalResult(hypothesis: String?) {
+        onResult(hypothesis)
+    }
+
+    override fun onError(e: Exception?) {
+        onErrorMsg(e?.message ?: "Unknown voice error")
+    }
+
+    override fun onTimeout() {
+        stopListening()
+    }
 }
