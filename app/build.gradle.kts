@@ -10,7 +10,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "helium314.keyboard"
+       applicationId = "com.mykeybord.keyboard"
         minSdk = 21
         targetSdk = 37
         versionCode = 4301
