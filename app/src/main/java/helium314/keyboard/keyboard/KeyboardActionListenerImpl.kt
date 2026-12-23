@@ -150,6 +150,24 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             Event.createSoftwareKeypressEvent(primaryCode, metaState,
                 mkv?.getKeyX(x) ?: Constants.NOT_A_COORDINATE, mkv?.getKeyY(y) ?: Constants.NOT_A_COORDINATE, isKeyRepeat)
         }
+
+        // Manglish -> Malayalam (Space adikkumbol)
+        if (primaryCode == ' '.code || primaryCode == Constants.CODE_SPACE) {
+            val beforeCursor = connection.getTextBeforeCursor(50, 0)
+            if (!beforeCursor.isNullOrEmpty()) {
+                val text = beforeCursor.toString()
+                val lastSpace = text.lastIndexOf(' ')
+                val lastWord = if (lastSpace >= 0) text.substring(lastSpace + 1) else text
+                if (lastWord.isNotEmpty() && lastWord.matches(Regex("[a-zA-Z]+"))) {
+                    val malayalamWord = helium314.keyboard.latin.ManglishTransliterator.transliterate(lastWord)
+                    connection.deleteSurroundingText(lastWord.length, 0)
+                    connection.commitText("$malayalamWord ", 1)
+                    metaAfterCodeInput(primaryCode)
+                    return
+                }
+            }
+        }
+
         latinIME.onEvent(event)
         metaAfterCodeInput(primaryCode)
     }
