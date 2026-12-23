@@ -138,6 +138,9 @@ public class LatinIME extends InputMethodService implements
 
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
 
+    private OfflineVoiceEngine mOfflineVoiceEngine = null;
+    private boolean mIsVoiceListening = false;
+
     public static final class UIHandler extends LeakGuardHandlerWrapper<LatinIME> {
         private static final int MSG_UPDATE_SHIFT_STATE = 0;
         private static final int MSG_PENDING_IMS_CALLBACK = 1;
@@ -1243,9 +1246,56 @@ public class LatinIME extends InputMethodService implements
     // This method is public for testability of LatinIME, but also in the future it should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        // 1. Offline Voice Typing (Mic button click cheyyumbol)
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            if (mOfflineVoiceEngine == null) {
+                mOfflineVoiceEngine = new OfflineVoiceEngine(
+                    this,
+                    spokenText -> {
+                        if (getCurrentInputConnection() != null && !spokenText.isEmpty()) {
+                            getCurrentInputConnection().commitText(spokenText + " ", 1);
+                        }
+                        return Unit.INSTANCE;
+                    },
+                    errorMsg -> {
+                        Log.e(TAG, "Voice error: " + errorMsg);
+                        return Unit.INSTANCE;
+                    }
+                );
+            }
+            if (mIsVoiceListening) {
+                mOfflineVoiceEngine.stopListening();
+                mIsVoiceListening = false;
+            } else {
+                mOfflineVoiceEngine.startListening();
+                mIsVoiceListening = true;
+            }
+            return;
         }
+
+        // 2. Manglish -> Malayalam (Space adikkumbol)
+        if (event.getKeyCode() == ' ' || event.getKeyCode() == Constants.CODE_SPACE) {
+            Locale currentLocale = mRichImm.getCurrentSubtypeLocale();
+            if (currentLocale != null && "ml".equals(currentLocale.getLanguage())) {
+                CharSequence beforeCursor = getCurrentInputConnection() != null
+                        ? getCurrentInputConnection().getTextBeforeCursor(50, 0)
+                        : null;
+                if (beforeCursor != null && beforeCursor.length() > 0) {
+                    String text = beforeCursor.toString();
+                    int lastSpace = text.lastIndexOf(' ');
+                    String lastWord = lastSpace >= 0 ? text.substring(lastSpace + 1) : text;
+                    if (!lastWord.isEmpty() && lastWord.matches("[a-zA-Z]+")) {
+                        String malayalamWord = ManglishTransliterator.INSTANCE.transliterate(lastWord);
+                        if (getCurrentInputConnection() != null) {
+                            getCurrentInputConnection().deleteSurroundingText(lastWord.length(), 0);
+                            getCurrentInputConnection().commitText(malayalamWord + " ", 1);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
