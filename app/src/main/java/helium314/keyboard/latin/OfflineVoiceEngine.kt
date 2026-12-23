@@ -36,7 +36,7 @@ class OfflineVoiceEngine(
 
     fun stopListening() {
         speechService?.stop()
-        speechService?.shutdown()
+        speechService?.shutd
         speechService = null
     }
 
