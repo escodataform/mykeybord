@@ -12,3 +12,7 @@
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+-keep class com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
